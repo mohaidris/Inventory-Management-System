@@ -1,0 +1,12 @@
+
+# Compiled executables
+*.exe
+
+# Object files
+*.o
+
+# Temporary files
+*.tmp
+
+# Inventory data
+inventory.dat
