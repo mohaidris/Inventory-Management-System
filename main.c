@@ -1,12 +1,19 @@
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <math.h>
+#include <limits.h>
 
 #define MAX_PRODUCTS 100
 #define FILE_NAME "inventory.dat"
+#define NAME_LENGTH 50
+#define INPUT_LENGTH 256
 
 typedef struct {
     int id;
-    char name[50];
+    char name[NAME_LENGTH];
     int quantity;
     double price;
 } Product;
@@ -14,22 +21,131 @@ typedef struct {
 Product products[MAX_PRODUCTS];
 int productCount = 0;
 
-// Save products to file
-void saveProducts() {
+// Read a complete line of input
+int readLine(const char *prompt, char *buffer, size_t size) {
+    printf("%s", prompt);
+
+    if (fgets(buffer, (int)size, stdin) == NULL) {
+        return 0;
+    }
+
+    size_t length = strlen(buffer);
+
+    if (length > 0 && buffer[length - 1] == '\n') {
+        buffer[length - 1] = '\0';
+    } else {
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+        printf("Input is too long. Please try again.\n");
+        return 0;
+    }
+
+    return 1;
+}
+
+// Read and validate an integer
+int readInt(const char *prompt, int min, int max, int *value) {
+    char input[INPUT_LENGTH];
+    char *end;
+
+    if (!readLine(prompt, input, sizeof(input))) {
+        return 0;
+    }
+
+    errno = 0;
+    long number = strtol(input, &end, 10);
+
+    while (*end == ' ' || *end == '\t') {
+        end++;
+    }
+
+    if (input == end || *end != '\0' ||
+        errno == ERANGE || number < min || number > max) {
+        printf("Invalid input. Enter a whole number between %d and %d.\n",
+               min, max);
+        return 0;
+    }
+
+    *value = (int)number;
+    return 1;
+}
+
+// Read and validate a price
+int readPrice(const char *prompt, double *value) {
+    char input[INPUT_LENGTH];
+    char *end;
+
+    if (!readLine(prompt, input, sizeof(input))) {
+        return 0;
+    }
+
+    errno = 0;
+    double number = strtod(input, &end);
+
+    while (*end == ' ' || *end == '\t') {
+        end++;
+    }
+
+    if (input == end || *end != '\0' ||
+        errno == ERANGE || !isfinite(number) || number < 0) {
+        printf("Invalid price. Enter a valid non-negative amount.\n");
+        return 0;
+    }
+
+    *value = number;
+    return 1;
+}
+
+// Read and validate a product name
+int readName(const char *prompt, char *name) {
+    if (!readLine(prompt, name, NAME_LENGTH)) {
+        return 0;
+    }
+
+    if (name[0] == '\0') {
+        printf("Product name cannot be empty.\n");
+        return 0;
+    }
+
+    return 1;
+}
+
+// Save inventory to file
+int saveProducts() {
     FILE *file = fopen(FILE_NAME, "wb");
 
     if (file == NULL) {
-        printf("Error: Could not save inventory.\n");
-        return;
+        printf("Error: Could not open inventory file for saving.\n");
+        return 0;
     }
 
-    fwrite(&productCount, sizeof(int), 1, file);
-    fwrite(products, sizeof(Product), productCount, file);
+    int success = 1;
 
-    fclose(file);
+    if (fwrite(&productCount, sizeof(int), 1, file) != 1) {
+        success = 0;
+    }
+
+    if (success && productCount > 0) {
+        if (fwrite(products, sizeof(Product), productCount, file)
+            != (size_t)productCount) {
+            success = 0;
+        }
+    }
+
+    if (fclose(file) != 0) {
+        success = 0;
+    }
+
+    if (!success) {
+        printf("Error: Inventory could not be saved completely.\n");
+        return 0;
+    }
+
+    return 1;
 }
 
-// Load products from file
+// Load inventory from file
 void loadProducts() {
     FILE *file = fopen(FILE_NAME, "rb");
 
@@ -42,15 +158,36 @@ void loadProducts() {
 
     if (fread(&savedCount, sizeof(int), 1, file) != 1 ||
         savedCount < 0 || savedCount > MAX_PRODUCTS) {
-        printf("Inventory file is invalid. Starting fresh.\n");
+        printf("Error: Invalid inventory file.\n");
         fclose(file);
         return;
     }
 
-    size_t loaded = fread(products, sizeof(Product), savedCount, file);
+    Product loadedProducts[MAX_PRODUCTS];
+
+    if (savedCount > 0 &&
+        fread(loadedProducts, sizeof(Product), savedCount, file)
+        != (size_t)savedCount) {
+        printf("Error: Inventory file is incomplete or corrupted.\n");
+        fclose(file);
+        return;
+    }
+
     fclose(file);
 
-    productCount = (int)loaded;
+    for (int i = 0; i < savedCount; i++) {
+        if (loadedProducts[i].name[NAME_LENGTH - 1] != '\0' ||
+            loadedProducts[i].id < 0 ||
+            loadedProducts[i].quantity < 0 ||
+            !isfinite(loadedProducts[i].price) ||
+            loadedProducts[i].price < 0) {
+            printf("Error: Invalid product data in inventory file.\n");
+            return;
+        }
+    }
+
+    memcpy(products, loadedProducts, savedCount * sizeof(Product));
+    productCount = savedCount;
 
     printf("\nLoaded %d saved products successfully.\n", productCount);
 }
@@ -69,7 +206,6 @@ void displayMenu() {
     printf("7. Calculate Inventory Value\n");
     printf("0. Exit\n");
     printf("====================================\n");
-    printf("Enter your choice: ");
 }
 
 // Add product
@@ -81,10 +217,7 @@ void addProduct() {
 
     Product p;
 
-    printf("\nEnter product ID: ");
-
-    if (scanf("%d", &p.id) != 1) {
-        printf("Invalid ID.\n");
+    if (!readInt("Enter product ID: ", 0, INT_MAX, &p.id)) {
         return;
     }
 
@@ -95,71 +228,57 @@ void addProduct() {
         }
     }
 
-    printf("Enter product name: ");
-
-    if (scanf(" %49[^\n]", p.name) != 1) {
-        printf("Invalid product name.\n");
+    if (!readName("Enter product name: ", p.name)) {
         return;
     }
 
-    printf("Enter quantity: ");
-
-    if (scanf("%d", &p.quantity) != 1 || p.quantity < 0) {
-        printf("Invalid quantity.\n");
+    if (!readInt("Enter quantity: ", 0, INT_MAX, &p.quantity)) {
         return;
     }
 
-    printf("Enter price: ");
-
-    if (scanf("%lf", &p.price) != 1 || p.price < 0) {
-        printf("Invalid price.\n");
+    if (!readPrice("Enter price (KSh): ", &p.price)) {
         return;
     }
 
     products[productCount] = p;
     productCount++;
 
-    saveProducts();
+    if (!saveProducts()) {
+        productCount--;
+        printf("Product was not added because saving failed.\n");
+        return;
+    }
 
     printf("\nProduct added and saved successfully!\n");
 }
 
-// View all products
+// View products
 void viewProducts() {
     if (productCount == 0) {
         printf("\nNo products available.\n");
         return;
     }
 
-    printf("\n============== PRODUCT INVENTORY ==============\n");
-    printf("%-10s %-20s %-12s %-12s\n",
+    printf("\n================ PRODUCT INVENTORY ================\n");
+    printf("%-10s %-20s %-12s %-15s\n",
            "ID", "NAME", "QUANTITY", "PRICE");
 
     for (int i = 0; i < productCount; i++) {
-        printf("%-10d %-20s %-12d KSh %-8.2f\n",
+        printf("%-10d %-20s %-12d KSh %-10.2f\n",
                products[i].id,
                products[i].name,
                products[i].quantity,
                products[i].price);
     }
 
-    printf("================================================\n");
+    printf("====================================================\n");
 }
 
-// Search product by ID
+// Search product
 void searchProduct() {
     int searchID;
-    int found = 0;
 
-    printf("\nEnter product ID to search: ");
-
-    if (scanf("%d", &searchID) != 1) {
-        printf("Invalid product ID.\n");
-
-        int ch;
-        while ((ch = getchar()) != '\n' && ch != EOF) {
-        }
-
+    if (!readInt("Enter product ID to search: ", 0, INT_MAX, &searchID)) {
         return;
     }
 
@@ -171,152 +290,126 @@ void searchProduct() {
             printf("Quantity   : %d\n", products[i].quantity);
             printf("Price      : KSh %.2f\n", products[i].price);
             printf("===================================\n");
-
-            found = 1;
-            break;
+            return;
         }
     }
 
-    if (!found) {
-        printf("\nProduct with ID %d was not found.\n", searchID);
-    }
+    printf("\nProduct with ID %d was not found.\n", searchID);
 }
 
-// Update product details
+// Update product
 void updateProduct() {
     int updateID;
-    int found = 0;
 
-    printf("\nEnter product ID to update: ");
-
-    if (scanf("%d", &updateID) != 1) {
-        printf("Invalid product ID.\n");
-
-        int ch;
-        while ((ch = getchar()) != '\n' && ch != EOF) {
-        }
-
+    if (!readInt("Enter product ID to update: ", 0, INT_MAX, &updateID)) {
         return;
     }
 
     for (int i = 0; i < productCount; i++) {
         if (products[i].id == updateID) {
-            found = 1;
+            Product updated = products[i];
 
-            printf("\nProduct found!\n");
-            printf("Current name: %s\n", products[i].name);
-            printf("Current quantity: %d\n", products[i].quantity);
-            printf("Current price: KSh %.2f\n", products[i].price);
+            printf("\nCurrent product details:\n");
+            printf("Name: %s\n", updated.name);
+            printf("Quantity: %d\n", updated.quantity);
+            printf("Price: KSh %.2f\n", updated.price);
 
-            printf("\nEnter new product name: ");
-
-            if (scanf(" %49[^\n]", products[i].name) != 1) {
-                printf("Invalid product name.\n");
+            if (!readName("Enter new product name: ", updated.name)) {
                 return;
             }
 
-            printf("Enter new quantity: ");
-
-            if (scanf("%d", &products[i].quantity) != 1 ||
-                products[i].quantity < 0) {
-                printf("Invalid quantity.\n");
+            if (!readInt("Enter new quantity: ", 0, INT_MAX,
+                         &updated.quantity)) {
                 return;
             }
 
-            printf("Enter new price: ");
-
-            if (scanf("%lf", &products[i].price) != 1 ||
-                products[i].price < 0) {
-                printf("Invalid price.\n");
+            if (!readPrice("Enter new price: ", &updated.price)) {
                 return;
             }
 
-            saveProducts();
+            Product previous = products[i];
+            products[i] = updated;
+
+            if (!saveProducts()) {
+                products[i] = previous;
+                printf("Update cancelled because saving failed.\n");
+                return;
+            }
 
             printf("\nProduct updated successfully!\n");
-            break;
+            return;
         }
     }
 
-    if (!found) {
-        printf("\nProduct with ID %d was not found.\n", updateID);
-    }
+    printf("\nProduct with ID %d was not found.\n", updateID);
 }
 
 // Delete product
 void deleteProduct() {
     int deleteID;
-    int found = -1;
-    char confirmation;
 
-    printf("\nEnter product ID to delete: ");
-
-    if (scanf("%d", &deleteID) != 1) {
-        printf("Invalid product ID.\n");
-
-        int ch;
-        while ((ch = getchar()) != '\n' && ch != EOF) {
-        }
-
+    if (!readInt("Enter product ID to delete: ", 0, INT_MAX, &deleteID)) {
         return;
     }
 
     for (int i = 0; i < productCount; i++) {
         if (products[i].id == deleteID) {
-            found = i;
-            break;
+            char confirmation[INPUT_LENGTH];
+
+            printf("\nProduct found: %s\n", products[i].name);
+
+            if (!readLine("Confirm deletion? (y/n): ",
+                          confirmation, sizeof(confirmation))) {
+                return;
+            }
+
+            if (strcmp(confirmation, "y") != 0 &&
+                strcmp(confirmation, "Y") != 0) {
+                printf("Product deletion cancelled.\n");
+                return;
+            }
+
+            Product previous[MAX_PRODUCTS];
+            memcpy(previous, products, sizeof(products));
+            int oldCount = productCount;
+
+            for (int j = i; j < productCount - 1; j++) {
+                products[j] = products[j + 1];
+            }
+
+            productCount--;
+
+            if (!saveProducts()) {
+                memcpy(products, previous, sizeof(products));
+                productCount = oldCount;
+                printf("Deletion cancelled because saving failed.\n");
+                return;
+            }
+
+            printf("\nProduct deleted successfully!\n");
+            return;
         }
     }
 
-    if (found == -1) {
-        printf("\nProduct with ID %d was not found.\n", deleteID);
-        return;
-    }
-
-    printf("\nProduct found: %s\n", products[found].name);
-    printf("Are you sure you want to delete this product? (y/n): ");
-
-    scanf(" %c", &confirmation);
-
-    if (confirmation == 'y' || confirmation == 'Y') {
-        for (int i = found; i < productCount - 1; i++) {
-            products[i] = products[i + 1];
-        }
-
-        productCount--;
-        saveProducts();
-
-        printf("\nProduct deleted successfully!\n");
-    } else {
-        printf("\nProduct deletion cancelled.\n");
-    }
+    printf("\nProduct with ID %d was not found.\n", deleteID);
 }
 
 // Record stock sale
 void recordStockSale() {
     int saleID;
     int quantitySold;
-    int found = 0;
 
-    printf("\nEnter product ID: ");
-
-    if (scanf("%d", &saleID) != 1) {
-        printf("Invalid product ID.\n");
+    if (!readInt("Enter product ID: ", 0, INT_MAX, &saleID)) {
         return;
     }
 
     for (int i = 0; i < productCount; i++) {
         if (products[i].id == saleID) {
-            found = 1;
-
             printf("\nProduct: %s\n", products[i].name);
             printf("Available stock: %d\n", products[i].quantity);
 
-            printf("Enter quantity sold: ");
-
-            if (scanf("%d", &quantitySold) != 1 ||
-                quantitySold <= 0) {
-                printf("Invalid sale quantity.\n");
+            if (!readInt("Enter quantity sold: ", 1, INT_MAX,
+                         &quantitySold)) {
                 return;
             }
 
@@ -325,27 +418,30 @@ void recordStockSale() {
                 return;
             }
 
+            int previousQuantity = products[i].quantity;
             products[i].quantity -= quantitySold;
 
             double saleAmount = quantitySold * products[i].price;
 
-            saveProducts();
+            if (!saveProducts()) {
+                products[i].quantity = previousQuantity;
+                printf("Sale cancelled because saving failed.\n");
+                return;
+            }
 
             printf("\n========== SALE SUCCESSFUL ==========\n");
-            printf("Product       : %s\n", products[i].name);
-            printf("Quantity sold : %d\n", quantitySold);
-            printf("Unit price    : KSh %.2f\n", products[i].price);
-            printf("Sale amount   : KSh %.2f\n", saleAmount);
+            printf("Product        : %s\n", products[i].name);
+            printf("Quantity sold  : %d\n", quantitySold);
+            printf("Unit price     : KSh %.2f\n", products[i].price);
+            printf("Sale amount    : KSh %.2f\n", saleAmount);
             printf("Remaining stock: %d\n", products[i].quantity);
             printf("=====================================\n");
 
-            break;
+            return;
         }
     }
 
-    if (!found) {
-        printf("\nProduct with ID %d was not found.\n", saleID);
-    }
+    printf("\nProduct with ID %d was not found.\n", saleID);
 }
 
 // Calculate inventory value
@@ -357,7 +453,7 @@ void calculateInventoryValue() {
         return;
     }
 
-    printf("\n============= INVENTORY VALUATION =============\n");
+    printf("\n================ INVENTORY VALUATION ================\n");
     printf("%-20s %-12s %-15s %-15s\n",
            "PRODUCT", "QUANTITY", "UNIT PRICE", "TOTAL VALUE");
 
@@ -374,9 +470,9 @@ void calculateInventoryValue() {
                productValue);
     }
 
-    printf("================================================\n");
+    printf("=====================================================\n");
     printf("TOTAL INVENTORY VALUE: KSh %.2f\n", totalValue);
-    printf("================================================\n");
+    printf("=====================================================\n");
 }
 
 // Main program
@@ -390,13 +486,7 @@ int main() {
     do {
         displayMenu();
 
-        if (scanf("%d", &choice) != 1) {
-            printf("\nInvalid input. Enter a number.\n");
-
-            int ch;
-            while ((ch = getchar()) != '\n' && ch != EOF) {
-            }
-
+        if (!readInt("Enter your choice: ", 0, 7, &choice)) {
             continue;
         }
 
@@ -430,12 +520,8 @@ int main() {
                 break;
 
             case 0:
-                saveProducts();
                 printf("\nInventory saved. Thank you for using the system!\n");
                 break;
-
-            default:
-                printf("\nInvalid choice. Please try again.\n");
         }
 
     } while (choice != 0);
