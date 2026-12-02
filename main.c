@@ -1,6 +1,18 @@
 
 #include <stdio.h>
 
+#define MAX_PRODUCTS 100
+
+typedef struct {
+    int id;
+    char name[50];
+    int quantity;
+    double price;
+} Product;
+
+Product products[MAX_PRODUCTS];
+int productCount = 0;
+
 void displayMenu() {
     printf("\n====================================\n");
     printf("       INVENTORY MANAGEMENT SYSTEM\n");
@@ -17,6 +29,69 @@ void displayMenu() {
     printf("Enter your choice: ");
 }
 
+void addProduct() {
+    if (productCount >= MAX_PRODUCTS) {
+        printf("\nInventory is full!\n");
+        return;
+    }
+
+    Product p;
+
+    printf("\nEnter product ID: ");
+    if (scanf("%d", &p.id) != 1) {
+        printf("Invalid ID.\n");
+        return;
+    }
+
+    for (int i = 0; i < productCount; i++) {
+        if (products[i].id == p.id) {
+            printf("A product with this ID already exists.\n");
+            return;
+        }
+    }
+
+    printf("Enter product name: ");
+    scanf(" %49[^\n]", p.name);
+
+    printf("Enter quantity: ");
+    if (scanf("%d", &p.quantity) != 1 || p.quantity < 0) {
+        printf("Invalid quantity.\n");
+        return;
+    }
+
+    printf("Enter price: ");
+    if (scanf("%lf", &p.price) != 1 || p.price < 0) {
+        printf("Invalid price.\n");
+        return;
+    }
+
+    products[productCount] = p;
+    productCount++;
+
+    printf("\nProduct added successfully!\n");
+}
+
+void viewProducts() {
+    if (productCount == 0) {
+        printf("\nNo products available.\n");
+        return;
+    }
+
+    printf("\n============== PRODUCT INVENTORY ==============\n");
+    printf("%-10s %-20s %-12s %-12s\n",
+           "ID", "NAME", "QUANTITY", "PRICE");
+
+    for (int i = 0; i < productCount; i++) {
+        printf("%-10d %-20s %-12d KSh %-8.2f\n",
+               products[i].id,
+               products[i].name,
+               products[i].quantity,
+               products[i].price);
+    }
+
+    printf("================================================\n");
+}
+
 int main() {
     int choice;
 
@@ -26,44 +101,42 @@ int main() {
         displayMenu();
 
         if (scanf("%d", &choice) != 1) {
-            printf("\nInvalid input. Please enter a number.\n");
+            printf("\nInvalid input. Enter a number.\n");
 
             int ch;
             while ((ch = getchar()) != '\n' && ch != EOF) {
-                /* Clear invalid input */
             }
 
-            choice = -1;
             continue;
         }
 
         switch (choice) {
             case 1:
-                printf("\nAdd Product selected.\n");
+                addProduct();
                 break;
 
             case 2:
-                printf("\nView All Products selected.\n");
+                viewProducts();
                 break;
 
             case 3:
-                printf("\nSearch Product selected.\n");
+                printf("\nSearch Product feature coming soon.\n");
                 break;
 
             case 4:
-                printf("\nUpdate Product selected.\n");
+                printf("\nUpdate Product feature coming soon.\n");
                 break;
 
             case 5:
-                printf("\nDelete Product selected.\n");
+                printf("\nDelete Product feature coming soon.\n");
                 break;
 
             case 6:
-                printf("\nRecord Stock Sale selected.\n");
+                printf("\nStock Sale feature coming soon.\n");
                 break;
 
             case 7:
-                printf("\nCalculate Inventory Value selected.\n");
+                printf("\nInventory Value feature coming soon.\n");
                 break;
 
             case 0:
