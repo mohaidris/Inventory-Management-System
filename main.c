@@ -96,7 +96,11 @@ void addProduct() {
     }
 
     printf("Enter product name: ");
-    scanf(" %49[^\n]", p.name);
+
+    if (scanf(" %49[^\n]", p.name) != 1) {
+        printf("Invalid product name.\n");
+        return;
+    }
 
     printf("Enter quantity: ");
 
@@ -239,6 +243,57 @@ void updateProduct() {
     }
 }
 
+// Delete product
+void deleteProduct() {
+    int deleteID;
+    int found = -1;
+    char confirmation;
+
+    printf("\nEnter product ID to delete: ");
+
+    if (scanf("%d", &deleteID) != 1) {
+        printf("Invalid product ID.\n");
+
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+
+        return;
+    }
+
+    for (int i = 0; i < productCount; i++) {
+        if (products[i].id == deleteID) {
+            found = i;
+            break;
+        }
+    }
+
+    if (found == -1) {
+        printf("\nProduct with ID %d was not found.\n", deleteID);
+        return;
+    }
+
+    printf("\nProduct found: %s\n", products[found].name);
+    printf("Are you sure you want to delete this product? (y/n): ");
+
+    scanf(" %c", &confirmation);
+
+    if (confirmation == 'y' || confirmation == 'Y') {
+
+        for (int i = found; i < productCount - 1; i++) {
+            products[i] = products[i + 1];
+        }
+
+        productCount--;
+
+        saveProducts();
+
+        printf("\nProduct deleted successfully!\n");
+    } else {
+        printf("\nProduct deletion cancelled.\n");
+    }
+}
+
 // Main program
 int main() {
     int choice;
@@ -278,7 +333,7 @@ int main() {
                 break;
 
             case 5:
-                printf("\nDelete Product feature coming soon.\n");
+                deleteProduct();
                 break;
 
             case 6:
