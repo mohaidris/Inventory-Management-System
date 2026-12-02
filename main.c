@@ -14,6 +14,7 @@ typedef struct {
 Product products[MAX_PRODUCTS];
 int productCount = 0;
 
+// Save products to file
 void saveProducts() {
     FILE *file = fopen(FILE_NAME, "wb");
 
@@ -28,6 +29,7 @@ void saveProducts() {
     fclose(file);
 }
 
+// Load products from file
 void loadProducts() {
     FILE *file = fopen(FILE_NAME, "rb");
 
@@ -53,6 +55,7 @@ void loadProducts() {
     printf("\nLoaded %d saved products successfully.\n", productCount);
 }
 
+// Display menu
 void displayMenu() {
     printf("\n====================================\n");
     printf("       INVENTORY MANAGEMENT SYSTEM\n");
@@ -69,6 +72,7 @@ void displayMenu() {
     printf("Enter your choice: ");
 }
 
+// Add product
 void addProduct() {
     if (productCount >= MAX_PRODUCTS) {
         printf("\nInventory is full!\n");
@@ -78,6 +82,7 @@ void addProduct() {
     Product p;
 
     printf("\nEnter product ID: ");
+
     if (scanf("%d", &p.id) != 1) {
         printf("Invalid ID.\n");
         return;
@@ -94,12 +99,14 @@ void addProduct() {
     scanf(" %49[^\n]", p.name);
 
     printf("Enter quantity: ");
+
     if (scanf("%d", &p.quantity) != 1 || p.quantity < 0) {
         printf("Invalid quantity.\n");
         return;
     }
 
     printf("Enter price: ");
+
     if (scanf("%lf", &p.price) != 1 || p.price < 0) {
         printf("Invalid price.\n");
         return;
@@ -113,6 +120,7 @@ void addProduct() {
     printf("\nProduct added and saved successfully!\n");
 }
 
+// View all products
 void viewProducts() {
     if (productCount == 0) {
         printf("\nNo products available.\n");
@@ -134,6 +142,43 @@ void viewProducts() {
     printf("================================================\n");
 }
 
+// Search product by ID
+void searchProduct() {
+    int searchID;
+    int found = 0;
+
+    printf("\nEnter product ID to search: ");
+
+    if (scanf("%d", &searchID) != 1) {
+        printf("Invalid product ID.\n");
+
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+
+        return;
+    }
+
+    for (int i = 0; i < productCount; i++) {
+        if (products[i].id == searchID) {
+            printf("\n========== PRODUCT FOUND ==========\n");
+            printf("Product ID : %d\n", products[i].id);
+            printf("Name       : %s\n", products[i].name);
+            printf("Quantity   : %d\n", products[i].quantity);
+            printf("Price      : KSh %.2f\n", products[i].price);
+            printf("===================================\n");
+
+            found = 1;
+            break;
+        }
+    }
+
+    if (!found) {
+        printf("\nProduct with ID %d was not found.\n", searchID);
+    }
+}
+
+// Main program
 int main() {
     int choice;
 
@@ -164,7 +209,7 @@ int main() {
                 break;
 
             case 3:
-                printf("\nSearch Product feature coming soon.\n");
+                searchProduct();
                 break;
 
             case 4:
