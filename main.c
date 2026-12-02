@@ -279,19 +279,104 @@ void deleteProduct() {
     scanf(" %c", &confirmation);
 
     if (confirmation == 'y' || confirmation == 'Y') {
-
         for (int i = found; i < productCount - 1; i++) {
             products[i] = products[i + 1];
         }
 
         productCount--;
-
         saveProducts();
 
         printf("\nProduct deleted successfully!\n");
     } else {
         printf("\nProduct deletion cancelled.\n");
     }
+}
+
+// Record stock sale
+void recordStockSale() {
+    int saleID;
+    int quantitySold;
+    int found = 0;
+
+    printf("\nEnter product ID: ");
+
+    if (scanf("%d", &saleID) != 1) {
+        printf("Invalid product ID.\n");
+        return;
+    }
+
+    for (int i = 0; i < productCount; i++) {
+        if (products[i].id == saleID) {
+            found = 1;
+
+            printf("\nProduct: %s\n", products[i].name);
+            printf("Available stock: %d\n", products[i].quantity);
+
+            printf("Enter quantity sold: ");
+
+            if (scanf("%d", &quantitySold) != 1 ||
+                quantitySold <= 0) {
+                printf("Invalid sale quantity.\n");
+                return;
+            }
+
+            if (quantitySold > products[i].quantity) {
+                printf("\nInsufficient stock available!\n");
+                return;
+            }
+
+            products[i].quantity -= quantitySold;
+
+            double saleAmount = quantitySold * products[i].price;
+
+            saveProducts();
+
+            printf("\n========== SALE SUCCESSFUL ==========\n");
+            printf("Product       : %s\n", products[i].name);
+            printf("Quantity sold : %d\n", quantitySold);
+            printf("Unit price    : KSh %.2f\n", products[i].price);
+            printf("Sale amount   : KSh %.2f\n", saleAmount);
+            printf("Remaining stock: %d\n", products[i].quantity);
+            printf("=====================================\n");
+
+            break;
+        }
+    }
+
+    if (!found) {
+        printf("\nProduct with ID %d was not found.\n", saleID);
+    }
+}
+
+// Calculate inventory value
+void calculateInventoryValue() {
+    double totalValue = 0;
+
+    if (productCount == 0) {
+        printf("\nNo products available to calculate.\n");
+        return;
+    }
+
+    printf("\n============= INVENTORY VALUATION =============\n");
+    printf("%-20s %-12s %-15s %-15s\n",
+           "PRODUCT", "QUANTITY", "UNIT PRICE", "TOTAL VALUE");
+
+    for (int i = 0; i < productCount; i++) {
+        double productValue =
+            products[i].quantity * products[i].price;
+
+        totalValue += productValue;
+
+        printf("%-20s %-12d KSh %-10.2f KSh %.2f\n",
+               products[i].name,
+               products[i].quantity,
+               products[i].price,
+               productValue);
+    }
+
+    printf("================================================\n");
+    printf("TOTAL INVENTORY VALUE: KSh %.2f\n", totalValue);
+    printf("================================================\n");
 }
 
 // Main program
@@ -337,11 +422,11 @@ int main() {
                 break;
 
             case 6:
-                printf("\nStock Sale feature coming soon.\n");
+                recordStockSale();
                 break;
 
             case 7:
-                printf("\nInventory Value feature coming soon.\n");
+                calculateInventoryValue();
                 break;
 
             case 0:
