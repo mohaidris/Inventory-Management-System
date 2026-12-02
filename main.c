@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #define MAX_PRODUCTS 100
+#define FILE_NAME "inventory.dat"
 
 typedef struct {
     int id;
@@ -12,6 +13,45 @@ typedef struct {
 
 Product products[MAX_PRODUCTS];
 int productCount = 0;
+
+void saveProducts() {
+    FILE *file = fopen(FILE_NAME, "wb");
+
+    if (file == NULL) {
+        printf("Error: Could not save inventory.\n");
+        return;
+    }
+
+    fwrite(&productCount, sizeof(int), 1, file);
+    fwrite(products, sizeof(Product), productCount, file);
+
+    fclose(file);
+}
+
+void loadProducts() {
+    FILE *file = fopen(FILE_NAME, "rb");
+
+    if (file == NULL) {
+        printf("\nNo previous inventory found. Starting fresh.\n");
+        return;
+    }
+
+    int savedCount;
+
+    if (fread(&savedCount, sizeof(int), 1, file) != 1 ||
+        savedCount < 0 || savedCount > MAX_PRODUCTS) {
+        printf("Inventory file is invalid. Starting fresh.\n");
+        fclose(file);
+        return;
+    }
+
+    size_t loaded = fread(products, sizeof(Product), savedCount, file);
+    fclose(file);
+
+    productCount = (int)loaded;
+
+    printf("\nLoaded %d saved products successfully.\n", productCount);
+}
 
 void displayMenu() {
     printf("\n====================================\n");
@@ -68,7 +108,9 @@ void addProduct() {
     products[productCount] = p;
     productCount++;
 
-    printf("\nProduct added successfully!\n");
+    saveProducts();
+
+    printf("\nProduct added and saved successfully!\n");
 }
 
 void viewProducts() {
@@ -96,6 +138,8 @@ int main() {
     int choice;
 
     printf("Welcome to the Inventory Management System!\n");
+
+    loadProducts();
 
     do {
         displayMenu();
@@ -140,7 +184,8 @@ int main() {
                 break;
 
             case 0:
-                printf("\nThank you for using the Inventory Management System!\n");
+                saveProducts();
+                printf("\nInventory saved. Thank you for using the system!\n");
                 break;
 
             default:
