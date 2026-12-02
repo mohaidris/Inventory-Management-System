@@ -178,6 +178,67 @@ void searchProduct() {
     }
 }
 
+// Update product details
+void updateProduct() {
+    int updateID;
+    int found = 0;
+
+    printf("\nEnter product ID to update: ");
+
+    if (scanf("%d", &updateID) != 1) {
+        printf("Invalid product ID.\n");
+
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+
+        return;
+    }
+
+    for (int i = 0; i < productCount; i++) {
+        if (products[i].id == updateID) {
+            found = 1;
+
+            printf("\nProduct found!\n");
+            printf("Current name: %s\n", products[i].name);
+            printf("Current quantity: %d\n", products[i].quantity);
+            printf("Current price: KSh %.2f\n", products[i].price);
+
+            printf("\nEnter new product name: ");
+
+            if (scanf(" %49[^\n]", products[i].name) != 1) {
+                printf("Invalid product name.\n");
+                return;
+            }
+
+            printf("Enter new quantity: ");
+
+            if (scanf("%d", &products[i].quantity) != 1 ||
+                products[i].quantity < 0) {
+                printf("Invalid quantity.\n");
+                return;
+            }
+
+            printf("Enter new price: ");
+
+            if (scanf("%lf", &products[i].price) != 1 ||
+                products[i].price < 0) {
+                printf("Invalid price.\n");
+                return;
+            }
+
+            saveProducts();
+
+            printf("\nProduct updated successfully!\n");
+            break;
+        }
+    }
+
+    if (!found) {
+        printf("\nProduct with ID %d was not found.\n", updateID);
+    }
+}
+
 // Main program
 int main() {
     int choice;
@@ -213,7 +274,7 @@ int main() {
                 break;
 
             case 4:
-                printf("\nUpdate Product feature coming soon.\n");
+                updateProduct();
                 break;
 
             case 5:
